@@ -12,6 +12,10 @@ be enough.
 | Published trial or study results | [Add data](#add-data) | Three CSV files |
 | Knowledge of a drug | [Add a drug](#add-a-drug) | YAML only |
 | Knowledge of an infection | [Add an illness](#add-an-illness) | YAML only |
+| Knowledge of what a drug binds to | [Add a target](#add-a-target) | YAML, and a line in each organ that responds |
+| Knowledge of a real compound | [Add a compound to the library](#add-a-compound-to-the-library) | YAML only |
+| A measured potency for one already there | Replace a "not re-verified" value in `library.yaml` | One line of YAML |
+| Knowledge of a long-term disease | [Add a lasting condition](#add-a-lasting-condition) | YAML, and usually an organ |
 | A measurement a new organ needs | [Add a patient parameter](#add-a-patient-parameter) | One line of YAML |
 | Knowledge of how an organ works | [Add an organ](#add-an-organ) | One Python file, two lines in a list, and YAML |
 | A known fact about how bodies behave | [Add a behaviour test](#add-a-behaviour-test) | A short test |
@@ -90,12 +94,114 @@ cefalexin:
 
 The drug then works in the API and in data files, as `conc_cefalexin_mg_l`.
 
+A drug that acts on the body rather than on bacteria lists its targets under `actions`.
+`effect` is the change in the target's activity at a high level, where -1 blocks it and
+1 doubles it. `ec50` is the level in mg per litre that gives half of that.
+
+```yaml
+finasteride:
+  label: "Finasteride"
+  ka: 1.5
+  cl_ref_l_h: 9.9
+  actions:
+    five_alpha_reductase_2: {effect: -1.0, ec50: 0.00003}
+  sources:
+    pk: "Where the absorption and clearance values came from"
+    actions: "Where the potency came from"
+```
+
+## Add a compound to the library
+
+`src/humanmock/knowledge_data/library.yaml` is a shelf of real molecules. Adding one
+changes nothing about the body and needs no retraining, so it is the safest useful
+contribution there is. A search can then try it before inventing anything.
+
+```yaml
+setipiprant:
+  label: "Setipiprant"
+  status: investigational        # approved, investigational, or tool_compound
+  about: "What it is and why it is here, in one sentence."
+  mw_g_per_mol: 405.4            # from the formula
+  logp: 3.1
+  ka: 1.0
+  bioavailability: 0.8
+  v_l_per_kg: 0.5
+  cl_ref_l_h: 20.0
+  frac_unbound: 0.05
+  routes: [oral]
+  typical_dose_mg: 1000.0
+  typical_every_hours: 12.0
+  actions:
+    pgd2_receptor_crth2: {effect: -1.0, ec50_nm: 10.0}
+  sources:
+    chemistry: "where the molecular weight and logP came from"
+    pk: "where the handling values came from"
+    actions: "where the potency came from"
+```
+
+Say `status: tool_compound` for anything never approved, so a screen can report that it
+has no safety record in people. Potencies are in nanomolar against unbound drug, which
+is how papers report them. Say plainly in `sources` what you have not checked.
+
+The list at the top of that file names compounds worth adding. Checking a potency that
+is already there against a paper is just as valuable.
+
+## Add a target
+
+A target is something in the body a compound can bind to, such as an enzyme or a
+receptor. Add it under `targets:` in `physiology.yaml`.
+
+```yaml
+prostaglandin_f_receptor:
+  label: "Prostaglandin F receptor"
+  note: "what it does, in a few words"
+  source: "Where this is described"
+  recovery_h: 24.0   # how long the body takes to replace it
+```
+
+Every drug and every hypothetical compound can now act on it. Nothing responds until an
+organ reads it, so add one line to each organ that should. Use `scalp_target_activity`
+for an organ in the scalp, which also sees drugs applied there.
+
+```python
+activity = e["target_activity"]["prostaglandin_f_receptor"]  # 1 is this person's usual level
+```
+
+Add every organ that really responds, including the ones where the response is
+unwanted, **and both directions of it**. A target that only has benefits makes a search
+look far better than it is, and a search will find that within a few generations. The
+salt receptor here cost nothing to drive harder until an organ was fixed to read it both
+ways.
+
+If a compound can destroy the target rather than hold it down, that is `k_inact` on the
+action, and the target's `recovery_h` decides how long the effect outlasts the drug.
+
+## Add a lasting condition
+
+An illness that is not an infection goes under `conditions:` in `physiology.yaml`. It
+says which system constants it multiplies and where states start, each for a mild and a
+severe case. The API takes a `severity` from 0 to 1 and works out the values between.
+
+```yaml
+pattern_hair_loss:
+  label: "Pattern hair loss (androgenetic alopecia)"
+  note: "scalp follicles that shrink under androgens and are slowly lost"
+  source: "Where this is described"
+  constants:
+    follicle_androgen_sensitivity: {mild: 3.3, severe: 37.0}
+  states:
+    follicle_loss: {mild: 0.02, severe: 0.4}
+```
+
+Most conditions need an organ first, because the condition can only change constants
+and states that some organ already has.
+
 ## Add an illness
 
 Add an entry to `pathogens:` in `physiology.yaml`. Each infection needs every field the
 others have, and the check tells you which are missing. An illness that is not an
-infection needs its own organ. Add behaviour tests that describe what is known about
-the illness before you train on it.
+infection is a [lasting condition](#add-a-lasting-condition). Add behaviour tests that
+describe what is known about the illness before you train on it.
 
 ## Add a patient parameter
 
@@ -170,6 +276,8 @@ Choose these with care:
   Leave it at zero for anything read directly, such as a lab value.
 - **`label`** is what people see on the web page. List an organ's main measurement first,
   because the page charts that one by default.
+- **`rest`** is for a state whose resting value depends on the person. Give it a function
+  of the person's constants, and the state starts there, so a healthy body stays still.
 - **`body_part`** puts a measurement on the body diagram. It colours that part from no
   colour at `healthy` to full colour at `severe`. To draw a new part, add it to `PARTS` in
   `src/humanmock/ui/body.js`.

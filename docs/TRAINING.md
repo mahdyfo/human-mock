@@ -13,6 +13,14 @@ Training has two stages.
 
 A model improves only as much as its data allows. See "What to expect" below.
 
+## If training crashes on Windows
+
+JAX traces this body deeply, and differentiating through the solver goes deeper still.
+If training dies with "Windows fatal exception: access violation" rather than an error,
+the main thread's stack was too small. The test suite works around this by running each
+test on a thread with a bigger stack, in `tests/conftest.py`. For training, run it from
+a thread the same way, or raise the stack limit for the process.
+
 ## Quick start
 
 Run these from the project folder with the virtual environment active.
@@ -121,7 +129,10 @@ Each source folder holds three CSV files. Time zero is the first treatment.
 | subject_id | Matches subjects.csv |
 | time_h | Hours from time zero |
 | type | `dose` or `exposure` |
-| drug, dose_mg, route | For doses. Route is `oral` or `iv`. |
+| drug, dose_mg, route | For doses. Route is `oral` or `iv`. Data files cannot hold doses on the scalp yet. |
+
+Data files can only name drugs from `physiology.yaml`, not compounds from the library,
+because training changes the body and the library is not part of it.
 | pathogen | For exposures, such as `strep_a` |
 
 ### observations.csv

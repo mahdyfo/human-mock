@@ -25,6 +25,57 @@ The rate of change of each physiological state is:
 known biology from the organ module + bounded neural correction
 ```
 
+## Targets
+
+A drug acts in two ways. Direct effects, such as killing bacteria, are fields of the
+drug. Everything else goes through molecular targets, which are listed under
+`targets:` in `physiology.yaml`.
+
+Only unbound drug engages a target, and a potency is stated against that free level in
+nanomolar. This matters: it makes a number in the model the same kind of number a
+laboratory measures, so the two can be compared.
+
+A compound changes how active a target is, where 1 is that person's usual level. Each
+organ reads the targets it depends on. The potassium channel is read by hair
+follicles, which grow better when it opens, and by blood vessels, which relax and
+lower blood pressure. So a compound that opens it gets both, without anyone writing a
+side effect for that compound.
+
+This is also what makes a search possible. A compound is a short list of numbers: how
+the body handles it, and an effect and a potency on each target.
+
+### Holding a target down, or destroying it
+
+Reversible binding follows the free drug level from moment to moment and stops when the
+drug is cleared. Irreversible binding destroys the target, and the body has to make a
+new one over days.
+
+The difference is not a detail. Finasteride has a half-life of about five hours, yet one
+daily dose suppresses DHT around the clock. A reversible inhibitor would need a potency
+far beyond anything achievable to do that. So the share of each target still working is
+a state of the body, in `organs/targets.py`, and an irreversible compound supplies a
+rate of destruction through `k_inact` rather than an instant effect. Each target
+declares its own `recovery_h`.
+
+One consequence is worth knowing: because recovery is slow, even a weak off-target
+destruction rate accumulates. Finasteride acts on the type 1 enzyme about seven hundred
+times more weakly than on type 2, and that still shows up.
+
+Scalp skin has its own level of each drug. A dose put on the scalp raises that level
+far more than the blood level, so an organ in the scalp can respond while the rest of
+the body barely does.
+
+## Lasting conditions
+
+An infection starts from an exposure and runs for days. A lasting condition, listed
+under `conditions:` in `physiology.yaml`, is a body that works differently. It
+multiplies system constants and sets where some states start, each by severity. Pattern
+hair loss raises how strongly androgens shrink follicles and starts with some follicles
+already lost.
+
+A caller can change the same constants directly with `physiology` when creating a
+session. Both arrive as a per-person multiplier on top of the usual value.
+
 ## The networks
 
 | Network | Input | Output |
@@ -89,11 +140,21 @@ Three things prevent this, and none of them changes a forward result:
 Training counts any step it has to skip, and a test in `tests/test_contract.py` fails
 for any organ that makes gradients explode.
 
+## Experiments
+
+An experiment copies one cloud of virtual people once per arm and runs all the copies
+together. Each arm has its own drug table, so every arm can hold different hypothetical
+compounds. Person 3 in one arm is the same body as person 3 in every other arm, which
+lets a score compare each person with themselves in the control arm.
+
 ## Time
 
 Doses and exposures are instant jumps applied at segment boundaries. Between them,
 the differential equation is solved with an adaptive method. This makes advancing
 8 hours once match advancing 1 hour eight times, and a test enforces that.
+
+The solver takes steps of at most one hour, so a year for 64 people takes about 15
+seconds. A long quiet stretch is split into pieces to stay inside the solver's step limit.
 
 ## Files
 
@@ -126,6 +187,8 @@ can grow without changing the rest of the code.
 | `Share` in an organ | Trial outcomes in data files, `share_of_people` in responses, and chart thresholds |
 | `patient:` in the YAML | The API, data files, missing value sampling, and the patient encoder |
 | `drugs:` in the YAML | The API, data files, and the number of drug slots |
+| `targets:` in the YAML | Three numbers per drug, the API, the design space, and the page |
+| `conditions:` in the YAML | The API, the design space, and the page |
 | `pathogens:` in the YAML | The API, data files, and every per-pathogen state |
 
 Each of these changes the shape of the body, so a trained model records the shape it
