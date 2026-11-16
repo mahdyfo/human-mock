@@ -23,6 +23,8 @@ const DRUG_FIELDS = [
   ["ka", "Absorption rate, per hour", 1],
   ["v_l_per_kg", "Volume of distribution, L/kg", 1],
   ["cl_ref_l_h", "Clearance at 70 kg, L/h", 10],
+  ["scalp_absorbed", "Share absorbed when put on the scalp, 0 to 1", 0.02],
+  ["scalp_ka", "Rate it leaves the scalp skin, per hour", 0.3],
   ["kill_emax", "Strongest germ killing, per hour", 0],
   ["kill_ec50", "Level for half that killing, mg/L", 1],
   ["reservoir_penetration", "Reach into hidden germs, 0 to 1", 0],
@@ -228,6 +230,16 @@ function buildSetupForm() {
     drug.append(el("label", { class: "field" }, label,
       el("input", { type: "number", step: "any", min: 0, "data-drug": name, placeholder: String(usual) })));
   }
+
+  // Targets come from the body's own declarations, so a new one appears here by itself.
+  const targets = $("setup-targets");
+  for (const [name, label] of Object.entries(state.catalog.targets || {})) {
+    targets.append(el("div", { class: "field-row" },
+      el("label", { class: "field" }, `Effect on ${label}`,
+        el("input", { type: "number", step: "any", min: -1, max: 10, "data-action": name, "data-action-field": "effect", placeholder: "0" })),
+      el("label", { class: "field" }, "Level for half of it, mg/L",
+        el("input", { type: "number", step: "any", min: 0, "data-action": name, "data-action-field": "ec50", placeholder: "1" }))));
+  }
 }
 
 function readNumber(input) {
@@ -253,7 +265,8 @@ function readSetup() {
   const names = new Set();
   if ($("setup-illness").value) names.add($("setup-illness").value);
   for (const box of document.querySelectorAll("[data-also]:checked")) names.add(box.value);
-  const conditions = [...names].map((name) => ({ name, days_since_symptom_onset: onset }));
+  const severity = readNumber($("setup-severity")) ?? 0.5;
+  const conditions = [...names].map((name) => ({ name, days_since_symptom_onset: onset, severity }));
 
   const body = { patient, conditions, people: readNumber($("setup-people")) ?? 64, include_internal: true };
   const seed = readNumber($("setup-seed"));
@@ -266,6 +279,14 @@ function readSetup() {
       const value = readNumber(input);
       if (value !== undefined) drug[input.dataset.drug] = value;
     }
+    const actions = {};
+    for (const input of document.querySelectorAll("[data-action]")) {
+      const value = readNumber(input);
+      if (value === undefined) continue;
+      actions[input.dataset.action] = { ...actions[input.dataset.action], [input.dataset.actionField]: value };
+    }
+    // A level alone says nothing, so a target only counts once it has an effect.
+    drug.actions = Object.fromEntries(Object.entries(actions).filter(([, action]) => action.effect));
     body.custom_drugs = [drug];
   }
   return body;

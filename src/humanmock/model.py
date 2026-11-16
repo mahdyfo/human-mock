@@ -29,7 +29,7 @@ import numpy as np
 
 from humanmock.knowledge import DRUG_FIELDS, KNOWLEDGE, MAX_DRUGS
 from humanmock.organs import ORGANS
-from humanmock.organs.base import AMOUNT, COUNT, FRACTION, KINDS, LEVEL, PER_DRUG, PER_PATHOGEN, sigmoid
+from humanmock.organs.base import AMOUNT, COUNT, FRACTION, KINDS, LEVEL, PER_DRUG, PER_PATHOGEN, PER_TARGET, sigmoid
 
 COVARIATES: tuple[str, ...] = tuple(KNOWLEDGE.patient)
 COV_INDEX = {n: i for i, n in enumerate(COVARIATES)}
@@ -68,8 +68,10 @@ def check_organs(organs) -> list[str]:
             unique("state", st.name, seen_states)
             if st.kind not in KINDS:
                 problems.append(f"State {st.name} has unknown kind {st.kind}. Use one of {KINDS}.")
-            if st.per not in (None, PER_DRUG, PER_PATHOGEN):
-                problems.append(f"State {st.name} has unknown per {st.per}. Use PER_DRUG, PER_PATHOGEN, or leave it out.")
+            if st.per not in (None, PER_DRUG, PER_PATHOGEN, PER_TARGET):
+                problems.append(
+                    f"State {st.name} has unknown per {st.per}. Use PER_DRUG, PER_PATHOGEN, PER_TARGET, or leave it out."
+                )
             if st.init_from is not None and st.init_from not in COVARIATES:
                 problems.append(f"State {st.name} starts from unknown patient parameter {st.init_from}.")
         if organ.measurements and organ.observables is None:
@@ -133,6 +135,15 @@ class Layout:
 
 
 LAYOUT = Layout()
+
+_problems = [
+    f"Condition {name} sets unknown state {state}. Known states are {sorted(LAYOUT.by_name)}."
+    for name, entry in KNOWLEDGE.conditions.items()
+    for state in (entry.get("states") or {})
+    if state not in LAYOUT.by_name or LAYOUT.by_name[state][2] != 1
+]
+if _problems:
+    raise OrganError("The conditions in physiology.yaml have problems:\n- " + "\n- ".join(_problems))
 
 MEASUREMENTS = tuple(m for o in ORGANS for m in o.measurements)
 SHARES = tuple(s for o in ORGANS for s in o.shares)
@@ -294,7 +305,9 @@ class BodyModel(eqx.Module):
 
     # ---- From a person's description to the numbers the equations use ----
 
-    def context(self, cov, eta_sys, eta_path, eta_drug, drug_base) -> Context:
+    def context(self, cov, eta_sys, eta_path, eta_drug, drug_base, sys_shift=None) -> Context:
+        """sys_shift is a log multiplier per system constant, from a condition or set by the caller."""
+        sys_shift = 0.0 if sys_shift is None else sys_shift
         norm_cov = (cov - COV_CENTER) / COV_SCALE
         enc = self.encoder(norm_cov)
         embed = enc[:EMBED_SIZE]
@@ -304,7 +317,7 @@ class BodyModel(eqx.Module):
 
         iiv_sys, iiv_path, iiv_drug = jnp.exp(self.log_iiv)
         sys_vec = KNOWLEDGE.sys_values * jnp.exp(
-            jnp.clip(self.log_sys, -2.3, 2.3) + delta_sys + iiv_sys * KNOWLEDGE.sys_iiv * eta_sys
+            jnp.clip(self.log_sys, -2.3, 2.3) + delta_sys + iiv_sys * KNOWLEDGE.sys_iiv * eta_sys + sys_shift
         )
         path_mat = KNOWLEDGE.path_values * jnp.exp(
             jnp.clip(self.log_path, -2.3, 2.3) + iiv_path * KNOWLEDGE.path_iiv * eta_path
@@ -337,7 +350,10 @@ class BodyModel(eqx.Module):
     def initial_state(self, c: Context) -> jax.Array:
         y = jnp.zeros(LAYOUT.size)
         for name, off, size, st, _ in LAYOUT.entries:
-            start = st.init if st.init_from is None else c.patient[st.init_from]
+            if st.rest is not None:
+                start = st.rest(c)
+            else:
+                start = st.init if st.init_from is None else c.patient[st.init_from]
             y = y.at[off : off + size].set(start)
         return y
 
@@ -393,8 +409,11 @@ class BodyModel(eqx.Module):
 
     # ---- Changes that happen at an instant ----
 
-    def apply_events(self, y, c: Context, oral_mg, iv_mg, exposure_log10):
+    def apply_events(self, y, c: Context, oral_mg, iv_mg, exposure_log10, scalp_mg=None):
         """Applies doses and new pathogen exposures. Negative exposure means none."""
+        if scalp_mg is not None:
+            # Only the absorbed share enters the skin. The rest stays on the surface and is lost.
+            y = LAYOUT.set(y, "scalp", LAYOUT.get(y, "scalp") + scalp_mg * c.drug["scalp_absorbed"])
         gut = LAYOUT.get(y, "gut") + oral_mg * c.drug["bioavailability"]
         volume = c.drug["v_l_per_kg"] * c.patient["weight_kg"]
         conc = LAYOUT.get(y, "conc") + iv_mg / volume

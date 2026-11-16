@@ -14,7 +14,7 @@ from typing import Callable
 
 import jax.numpy as jnp
 
-from humanmock.knowledge import KNOWLEDGE, MAX_DRUGS
+from humanmock.knowledge import KNOWLEDGE, MAX_DRUGS, TARGETS
 
 # How a state may be corrected by neural networks, so learning cannot break physics.
 AMOUNT = "amount"  # Non-negative and cannot appear from nothing, such as a drug level.
@@ -26,6 +26,7 @@ KINDS = (AMOUNT, COUNT, FRACTION, LEVEL, FREE)
 
 PER_DRUG = "drug"
 PER_PATHOGEN = "pathogen"
+PER_TARGET = "target"
 
 
 def _readable(name: str) -> str:
@@ -41,10 +42,12 @@ class StateDef:
     rate_scale: float
     """Largest correction per hour a neural cell may apply to this state."""
     per: str | None = None
-    """PER_DRUG or PER_PATHOGEN holds one value for each. None holds a single value."""
+    """PER_DRUG, PER_PATHOGEN, or PER_TARGET holds one value for each. None holds a single value."""
     init: float = 0.0
     init_from: str | None = None
     """A patient parameter that sets the starting value instead of init."""
+    rest: Callable | None = None
+    """rest(c) returns the value this state settles at in this person, and it starts there instead of at init."""
     center: float = 0.0
     scale: float = 1.0
     label: str = ""
@@ -54,7 +57,7 @@ class StateDef:
 
     @property
     def size(self) -> int:
-        return {None: 1, PER_DRUG: MAX_DRUGS, PER_PATHOGEN: KNOWLEDGE.n_pathogens}[self.per]
+        return {None: 1, PER_DRUG: MAX_DRUGS, PER_PATHOGEN: KNOWLEDGE.n_pathogens, PER_TARGET: len(TARGETS)}[self.per]
 
     @property
     def title(self) -> str:

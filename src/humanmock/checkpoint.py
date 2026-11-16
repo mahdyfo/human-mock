@@ -13,7 +13,7 @@ import equinox as eqx
 import jax
 
 from humanmock.engine import Simulator
-from humanmock.knowledge import KNOWLEDGE
+from humanmock.knowledge import DRUG_FIELDS, KNOWLEDGE
 from humanmock.model import LAYOUT, OBS_NAMES, BodyModel
 
 
@@ -28,6 +28,7 @@ def structure_fingerprint() -> str:
             "pathogens": list(KNOWLEDGE.path_names),
             "pathogen_fields": list(KNOWLEDGE.path_fields),
             "drugs": list(KNOWLEDGE.drug_names),
+            "drug_fields": list(DRUG_FIELDS),
         }
     )
     return hashlib.sha256(text.encode()).hexdigest()[:16]

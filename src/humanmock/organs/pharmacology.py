@@ -1,4 +1,14 @@
-"""Drug absorption, distribution, elimination, and the effect each drug exerts."""
+"""Drug absorption, distribution, elimination, and the effect each drug exerts.
+
+A drug acts in two ways. Direct effects, such as killing bacteria, are fields of the
+drug itself. Everything else goes through molecular targets: the drug changes how
+active a target is, and every organ that reads that target responds. That is how one
+mechanism gives both a benefit and its side effects.
+
+Only unbound drug engages a target, so the potency of an action is stated against the
+free level. That makes it the same kind of number a laboratory measures. This organ
+publishes those free levels, and organs/targets.py turns them into target activity.
+"""
 
 import jax.numpy as jnp
 
@@ -18,6 +28,12 @@ def signals(s, c, e):
     e["analgesic"] = 1.0 - jnp.prod(1.0 - d["analgesic_emax"] * hill(conc, d["analgesic_ec50"]))
     e["gut_insult"] = jnp.sum(d["gut_rate"] * hill(conc, d["gut_ec50"]))
     e["tox_insult"] = jnp.sum(d["tox_rate"] * hill(conc, d["tox_ec50"], 3.0))
+    # Only unbound drug reaches a target, so a potency is comparable to a measured one.
+    # The targets organ turns these levels into how active each target is.
+    e["free_mg_l"] = free
+    # Scalp skin sees unbound drug from the blood plus whatever was applied to it directly.
+    on_scalp = jnp.maximum(s["scalp"], 0.0) / c.sys["scalp_volume_l"]
+    e["scalp_free_mg_l"] = free + on_scalp
 
 
 def derivative(s, c, e):
@@ -28,9 +44,11 @@ def derivative(s, c, e):
     ) * (p["weight_kg"] / 70.0) ** 0.75
     clearance = d["cl_ref_l_h"] * clearance_scale * (1.0 - c.sys["tox_clearance_loss"] * s["toxicity"])
     volume = d["v_l_per_kg"] * p["weight_kg"]
+    from_scalp = d["scalp_ka"] * s["scalp"]
     return {
         "gut": -d["ka"] * s["gut"],
-        "conc": d["ka"] * s["gut"] / volume - clearance / volume * s["conc"],
+        "scalp": -from_scalp,
+        "conc": (d["ka"] * s["gut"] + from_scalp) / volume - clearance / volume * s["conc"],
     }
 
 
@@ -41,12 +59,13 @@ def observables(s, c, e):
 
 ORGAN = Organ(
     name="pharmacology",
-    description="One-compartment oral drug kinetics per drug slot, with renal and hepatic clearance.",
+    description="One-compartment drug kinetics per drug slot, by mouth, into a vein, or on the scalp, and what each drug does to its targets.",
     states=(
         StateDef("gut", AMOUNT, rate_scale=0.5, per=PER_DRUG, scale=500.0, label="Drug still in the gut", internal=False),
+        StateDef("scalp", AMOUNT, rate_scale=0.1, per=PER_DRUG, scale=5.0, label="Drug in the scalp skin", internal=False),
         StateDef("conc", AMOUNT, rate_scale=0.5, per=PER_DRUG, scale=5.0, label="Drug in the blood", internal=False),
     ),
-    neighbors=("systemic",),
+    neighbors=("systemic", "targets"),
     derivative=derivative,
     signals=signals,
     observables=observables,

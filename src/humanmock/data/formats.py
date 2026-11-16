@@ -175,7 +175,10 @@ def read_source(folder: Path) -> list[Record]:
                     raise DataFormatError(f"Subject {sid} was given unknown drug '{drug}'.")
                 slot = KNOWLEDGE.drug_slot(drug)
                 mg = float(event["dose_mg"])
-                (iv if _text(event.get("route")) == "iv" else oral)[i, slot] += mg
+                route = _text(event.get("route")) or "oral"
+                if route not in ("oral", "iv"):
+                    raise DataFormatError(f"Subject {sid} has a dose by route '{route}'. Data files can hold oral and iv doses.")
+                (iv if route == "iv" else oral)[i, slot] += mg
                 drugs_seen.setdefault(drug, []).append(mg)
             elif event["type"] == "exposure":
                 pathogen = _text(event.get("pathogen"))

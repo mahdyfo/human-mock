@@ -25,6 +25,7 @@ patient:
   diastolic_bp_mmhg:    {center: 72,   scale: 12,  min: 30,   max: 130, note: "Blood pressure, lower number"}
   immune_function:      {center: 1,    scale: 0.3, min: 0.05, max: 2,   note: "Immune strength, where 1 is typical", prior: [lognormal, 0.0, 0.2], source: assumption}
   hepatic_function:     {center: 1,    scale: 0.3, min: 0.05, max: 1.5, note: "Liver clearance, where 1 is typical", prior: [lognormal, 0.0, 0.1], source: assumption}
+  potassium_mmol_l:     {center: 4.2,  scale: 0.4, min: 2.5,  max: 7.0, note: "Potassium in the blood, in mmol/L", prior: [normal, 4.2, 0.3], source: "adult reference range about 3.5 to 5.0 mmol/L, textbook value not re-verified"}
 
 system:
   k_innate_on:        {value: 0.15,    iiv: 0.25, source: assumption, note: "innate activation rate per hour"}
@@ -57,6 +58,85 @@ system:
   k_gut_recover:      {value: 0.008,   iiv: 0.30, source: assumption, note: "gut flora recovery, half-life about 3.6 days"}
   k_tox_recover:      {value: 0.01,    iiv: 0.30, source: assumption, note: "organ stress recovery"}
   tox_clearance_loss: {value: 0.7,     iiv: 0.20, source: assumption, note: "organ stress reduces drug clearance"}
+  scalp_volume_l:     {value: 0.2,     iiv: 0.20, source: assumption, note: "scalp skin volume a drug applied to the scalp spreads through, in litres"}
+  k_dht:              {value: 0.2,     iiv: 0.20, source: "finasteride lowers serum DHT within 24 h per its label, the rate is an assumption", note: "DHT turnover per hour"}
+  dht_share_type2:    {value: 0.7,     iiv: 0.05, source: "finasteride blocks only type 2 and lowers serum DHT about 65 to 70%, label value not re-verified", note: "share of DHT made by 5-alpha-reductase type 2"}
+  scalp_dht_local_share: {value: 0.6,  iiv: 0.15, source: assumption, note: "share of scalp DHT made in the scalp, the rest arrives in blood"}
+  testosterone_signal_share: {value: 0.7, iiv: 0.10, source: assumption, note: "share of androgen signalling across the body that testosterone carries without becoming DHT"}
+  scalp_testosterone_signal_share: {value: 0.15, iiv: 0.20, source: assumption, note: "the same share inside scalp follicles, where DHT does most of the work"}
+  dht_male_ng_dl:     {value: 45.0,    iiv: 0.30, source: "adult male reference range about 30 to 85 ng/dL, not re-verified", note: "serum DHT in a typical man"}
+  dht_female_ng_dl:   {value: 10.0,    iiv: 0.30, source: "adult female reference range about 4 to 22 ng/dL, not re-verified", note: "serum DHT in a typical woman"}
+  follicle_androgen_sensitivity: {value: 0.03, iiv: 0.30, source: assumption, note: "how strongly androgens shrink scalp follicles, which pattern hair loss raises"}
+  k_follicle_remodel: {value: 0.00017, iiv: 0.25, source: "set so finasteride gains about 10% hair count in a year, Kaufman 1998 not re-verified", note: "how fast follicles shrink or recover, about 8 months"}
+  k_follicle_loss:    {value: 0.0000115, iiv: 0.30, source: "set so untreated pattern hair loss loses about 2.5% hair count a year, Kaufman 1998 not re-verified", note: "permanent loss of shrunken follicles per hour"}
+  hair_density_max:   {value: 250.0,   iiv: 0.12, source: assumption, note: "thick hairs per square cm on a scalp with no loss"}
+  follicle_growth_max: {value: 2.5,    iiv: 0.25, source: assumption, note: "largest growth support from opening follicle potassium channels"}
+  follicle_growth_half: {value: 0.03,  iiv: 0.25, source: assumption, note: "channel opening that gives half of that support"}
+  k_vasodilation:     {value: 0.05,    iiv: 0.20, source: "minoxidil lowers blood pressure for far longer than it stays in blood per its label, the rate is an assumption", note: "how fast blood vessels follow potassium channel opening"}
+  bp_drop_max:        {value: 50.0,    iiv: 0.20, source: assumption, note: "largest fall in systolic pressure from vessel relaxation, mmHg"}
+  bp_drop_half:       {value: 0.8,     iiv: 0.20, source: assumption, note: "vessel relaxation giving half of that fall"}
+  hr_per_vasodilation: {value: 12.0,   iiv: 0.25, source: assumption, note: "reflex heart rate rise with vessel relaxation"}
+  fp_growth_max:      {value: 1.2,     iiv: 0.30, source: assumption, note: "largest growth support from switching on the prostaglandin F receptor"}
+  fp_growth_half:     {value: 0.5,     iiv: 0.25, source: assumption, note: "extra receptor activity giving half of that support"}
+  crth2_growth_max:   {value: 1.0,     iiv: 0.30, source: assumption, note: "largest growth support from blocking the PGD2 receptor"}
+  crth2_growth_half:  {value: 0.4,     iiv: 0.25, source: assumption, note: "share of the PGD2 receptor blocked that gives half of that support"}
+  bp_drop_per_mr_block: {value: 14.0,  iiv: 0.30, source: "spironolactone lowers systolic pressure by roughly 10 to 20 mmHg in trials, not re-verified", note: "fall in systolic pressure at full mineralocorticoid receptor blockade, mmHg"}
+  potassium_rise_per_mr_block: {value: 0.6, iiv: 0.35, source: "spironolactone raises serum potassium by a few tenths of a mmol/L on average, label warning, not re-verified", note: "rise in blood potassium at full mineralocorticoid receptor blockade"}
+  k_potassium:        {value: 0.02,    iiv: 0.25, source: assumption, note: "how fast blood potassium follows a change, about 2 days"}
+
+# What a compound can act on. Each target is read by at least one organ, so changing
+# its activity has consequences in every organ that reads it. An activity of 1 is
+# this person's usual level. recovery_h is how many hours the body takes to replace the
+# target, which decides how long a compound that destroys it keeps working.
+targets:
+  five_alpha_reductase_2:
+    label: "5-alpha-reductase type 2"
+    note: "enzyme in hair follicles and the prostate that turns testosterone into DHT"
+    source: "finasteride label, not re-verified"
+    recovery_h: 120.0
+  five_alpha_reductase_1:
+    label: "5-alpha-reductase type 1"
+    note: "enzyme in skin and liver that turns testosterone into DHT"
+    source: "dutasteride blocks both types and lowers serum DHT more than 90%, label value not re-verified"
+    recovery_h: 120.0
+  androgen_receptor:
+    label: "Androgen receptor"
+    note: "receptor that DHT and testosterone act through, in follicles and across the body"
+    source: assumption
+    recovery_h: 24.0
+  katp_channel:
+    label: "ATP-sensitive potassium channel"
+    note: "channel in blood vessel walls and follicles, which minoxidil opens"
+    source: "minoxidil label, not re-verified"
+    recovery_h: 24.0
+  prostaglandin_f_receptor:
+    label: "Prostaglandin F receptor"
+    note: "receptor on the hair follicle that lengthens the growing phase when it is switched on"
+    source: "bimatoprost is approved for lengthening eyelashes, and scalp trials are smaller. Not re-verified"
+    recovery_h: 24.0
+  pgd2_receptor_crth2:
+    label: "PGD2 receptor CRTH2"
+    note: "receptor through which prostaglandin D2 holds hair growth back, so blocking it helps"
+    source: "PGD2 is reported raised in balding scalp and to inhibit hair growth in mice. Not re-verified"
+    recovery_h: 24.0
+  mineralocorticoid_receptor:
+    label: "Mineralocorticoid receptor"
+    note: "salt and water receptor in the kidney. Blocking it lowers blood pressure and raises blood potassium"
+    source: "spironolactone label, not re-verified"
+    recovery_h: 24.0
+
+# Long-lasting conditions that are not infections. Severity runs from 0 for mild to 1
+# for severe. A condition multiplies system constants and sets where states start,
+# each given at both ends of that range.
+conditions:
+  pattern_hair_loss:
+    label: "Pattern hair loss (androgenetic alopecia)"
+    note: "scalp follicles that shrink under androgens and are slowly lost"
+    source: "the mechanism is textbook, every number here is an assumption"
+    constants:
+      follicle_androgen_sensitivity: {mild: 3.3, severe: 37.0}
+    states:
+      follicle_loss: {mild: 0.02, severe: 0.4}
 
 pathogens:
   strep_a:
@@ -105,6 +185,12 @@ pathogens:
 drugs:
   amoxicillin:
     label: "Amoxicillin"
+    about: "An antibiotic for strep throat."
+    routes: [oral]
+    typical_dose_mg: 500.0
+    typical_every_hours: 8.0
+    mw_g_per_mol: 365.4
+    logp: -2.0
     ka: 1.2
     bioavailability: 1.0
     v_l_per_kg: 0.52
@@ -122,6 +208,7 @@ drugs:
     max_single_dose_mg: 1000
     max_daily_dose_mg: 3000
     sources:
+      chemistry: "molecular weight 365.4 from its formula. logP about -2, which is why it needs the body to carry it across the gut wall. Not re-verified"
       pk: "DailyMed amoxicillin label: half-life 61.3 min, 875 mg Cmax 13.8 and AUC 35.4, so apparent CL/F 24.7 L/h and V/F 36.4 L"
       binding: "DailyMed amoxicillin label: about 20% protein bound"
       renal: "DailyMed amoxicillin label: about 60% in urine within 6 to 8 h"
@@ -131,6 +218,12 @@ drugs:
       dose_limits: "warning thresholds only, not clinical guidance"
   penicillin_v:
     label: "Penicillin V"
+    about: "An antibiotic for strep throat."
+    routes: [oral]
+    typical_dose_mg: 500.0
+    typical_every_hours: 8.0
+    mw_g_per_mol: 350.4
+    logp: 2.1
     ka: 2.5
     bioavailability: 0.6
     v_l_per_kg: 0.57
@@ -148,12 +241,19 @@ drugs:
     max_single_dose_mg: 1000
     max_daily_dose_mg: 4000
     sources:
+      chemistry: "molecular weight 350.4 from its formula. logP about 2.1, not re-verified"
       pk: "500 mg oral peak 3 to 5 mg/L at 30 to 60 min, serum half-life 41 min, bioavailability about 60%"
       binding: "unbound fraction 23% in a healthy adult study"
       kill_emax: assumption
       dose_limits: "warning thresholds only, not clinical guidance"
   ibuprofen:
     label: "Ibuprofen"
+    about: "Lowers fever and eases pain."
+    routes: [oral]
+    typical_dose_mg: 400.0
+    typical_every_hours: 8.0
+    mw_g_per_mol: 206.3
+    logp: 4.0
     ka: 2.5
     bioavailability: 1.0
     v_l_per_kg: 0.12
@@ -169,11 +269,18 @@ drugs:
     max_single_dose_mg: 800
     max_daily_dose_mg: 3200
     sources:
+      chemistry: "molecular weight 206.3 from its formula. logP about 4, not re-verified"
       pk: "Ibuprofen label: half-life about 2 h, CL/F about 2.6 L/h, volume about 0.12 L/kg"
       effects: assumption
       dose_limits: "warning thresholds only, not clinical guidance"
   paracetamol:
     label: "Paracetamol (acetaminophen)"
+    about: "Lowers fever and eases pain."
+    routes: [oral]
+    typical_dose_mg: 1000.0
+    typical_every_hours: 6.0
+    mw_g_per_mol: 151.2
+    logp: 0.5
     ka: 2.5
     bioavailability: 0.745
     v_l_per_kg: 0.9
@@ -189,7 +296,89 @@ drugs:
     max_single_dose_mg: 1000
     max_daily_dose_mg: 4000
     sources:
+      chemistry: "molecular weight 151.2 from its formula. logP about 0.5, not re-verified"
       pk: "Review: volume about 0.9 L/kg, half-life 1.9 to 2.5 h, clearance 4.5 to 5.5 mL/kg/min. Pooled adult study: 74.5% absorbed"
       effects: assumption
       tox_ec50: assumption
       dose_limits: "warning thresholds only, not clinical guidance"
+  # The drugs below act through targets. "actions" names each target, the change in
+  # its activity at a saturating level (minus 1 blocks it, plus 1 doubles it), and the
+  # level in mg per litre that gives half of that.
+  finasteride:
+    label: "Finasteride"
+    about: "Approved for pattern hair loss. It destroys the enzyme that makes most of the body's DHT."
+    routes: [oral]
+    typical_dose_mg: 1.0
+    typical_every_hours: 24.0
+    mw_g_per_mol: 372.5
+    logp: 3.0
+    ka: 1.5
+    bioavailability: 0.65
+    v_l_per_kg: 1.05
+    cl_ref_l_h: 9.9
+    frac_renal: 0.0
+    frac_unbound: 0.1
+    actions:
+      # No reversible effect: it binds the enzyme irreversibly, so it supplies a rate of
+      # destruction and the body has to make new enzyme.
+      five_alpha_reductase_2: {effect: 0.0, k_inact: 734.0}
+      # Slow enzyme recovery means even a weak off-target rate accumulates, so a hundredfold
+      # selectivity on paper still shows up here.
+      five_alpha_reductase_1: {effect: 0.0, k_inact: 1.0}
+    max_single_dose_mg: 5
+    max_daily_dose_mg: 5
+    sources:
+      pk: "Finasteride label: 65% absorbed, volume 76 L, clearance 165 mL/min, half-life 5 to 6 h, 90% protein bound. Not re-verified"
+      chemistry: "molecular weight 372.5 from its formula. logP about 3, not re-verified"
+      actions: "k_inact fitted so 0.2 mg a day lowers serum DHT about 57% and 1 mg about 67%, label values not re-verified. The weak action on type 1 reflects reports that it is far less potent there. Converting this rate into the kinact over Ki that laboratories report, and checking it, is an open task"
+      dose_limits: "warning thresholds only, not clinical guidance"
+  dutasteride:
+    label: "Dutasteride"
+    about: "Approved for an enlarged prostate, and for hair loss in some countries. It destroys both DHT-making enzymes."
+    routes: [oral]
+    typical_dose_mg: 0.5
+    typical_every_hours: 24.0
+    mw_g_per_mol: 528.5
+    logp: 5.2
+    ka: 0.7
+    bioavailability: 0.6
+    v_l_per_kg: 5.5
+    cl_ref_l_h: 0.33
+    frac_renal: 0.0
+    frac_unbound: 0.005
+    actions:
+      five_alpha_reductase_2: {effect: 0.0, k_inact: 750.0}
+      five_alpha_reductase_1: {effect: 0.0, k_inact: 750.0}
+    max_single_dose_mg: 0.5
+    max_daily_dose_mg: 0.5
+    sources:
+      pk: "Dutasteride label: 60% absorbed, volume 300 to 500 L, half-life about 5 weeks, steady level about 40 ng/mL on 0.5 mg a day. Clearance is derived from those. Not re-verified"
+      chemistry: "molecular weight 528.5 from its formula. logP above 5, not re-verified"
+      actions: "k_inact fitted so 0.5 mg a day lowers serum DHT more than 90%, label value not re-verified. It blocks both enzymes, which is why it suppresses more than finasteride"
+      dose_limits: "warning thresholds only, not clinical guidance"
+  minoxidil:
+    label: "Minoxidil"
+    about: "Approved for pattern hair loss as a scalp solution, and originally a blood pressure tablet."
+    routes: [topical, oral]
+    typical_dose_mg: 50.0
+    typical_every_hours: 12.0
+    mw_g_per_mol: 209.3
+    logp: 1.2
+    ka: 3.0
+    bioavailability: 0.9
+    v_l_per_kg: 2.7
+    cl_ref_l_h: 31.0
+    frac_renal: 0.1
+    frac_unbound: 1.0
+    scalp_ka: 0.3
+    scalp_absorbed: 0.014
+    actions:
+      katp_channel: {effect: 3.0, ec50_nm: 700.0}
+    max_single_dose_mg: 100
+    max_daily_dose_mg: 100
+    sources:
+      pk: "Minoxidil label: at least 90% absorbed, half-life 4.2 h, not protein bound. Volume is an assumption and clearance is derived from it"
+      chemistry: "molecular weight 209.3 from its formula. logP about 1.2, which is why it crosses skin reasonably well. Not re-verified"
+      scalp: "about 1.4% of a dose applied to the scalp is absorbed per the topical label, not re-verified. The rate is an assumption"
+      actions: assumption
+      dose_limits: "warning thresholds only, not clinical guidance. The single dose level is for the scalp, where 1 mL of 5% solution holds 50 mg"

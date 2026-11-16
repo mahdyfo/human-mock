@@ -24,7 +24,7 @@
         <h2>Who is this about?</h2>
         <p class="hint">Leave anything blank. It gets filled in from similar people in a national health survey.</p>
 
-        <label class="field">Illness
+        <label class="field">Illness or condition
           <select id="setup-illness"></select>
         </label>
         <div class="field-row">
@@ -48,8 +48,11 @@
 
         <details class="more">
           <summary>More options</summary>
-          <label class="field">Days since symptoms began
+          <label class="field">Days since symptoms began, for an infection
             <input id="setup-onset" type="number" inputmode="decimal" min="0" max="30" step="0.5" value="1">
+          </label>
+          <label class="field">How severe, from 0 to 1, for a lasting condition
+            <input id="setup-severity" type="number" inputmode="decimal" min="0" max="1" step="0.05" value="0.5">
           </label>
           <fieldset id="setup-also" class="plain">
             <legend>Also has</legend>
@@ -78,6 +81,9 @@
                 <input id="drug-name" type="text" maxlength="40" placeholder="Leave blank for none">
               </label>
             </div>
+            <div id="setup-targets">
+              <p class="hint">What it does to each target in the body. An effect of -1 blocks the target, 0 leaves it alone, and 1 doubles its activity.</p>
+            </div>
           </details>
         </details>
       </form>
@@ -91,7 +97,7 @@
           </label>
           <div class="field-row">
             <label class="field">Dose, mg
-              <input id="give-dose" type="number" inputmode="decimal" min="0.1" step="any" required>
+              <input id="give-dose" type="number" inputmode="decimal" min="0.001" step="any" required>
             </label>
             <label class="field">How often
               <select id="give-every">
@@ -101,6 +107,7 @@
                 <option value="8">Every 8 hours</option>
                 <option value="12">Every 12 hours</option>
                 <option value="24">Every day</option>
+                <option value="168">Every week</option>
               </select>
             </label>
           </div>
@@ -116,6 +123,7 @@
               <select id="give-route">
                 <option value="oral">By mouth</option>
                 <option value="iv">Into a vein</option>
+                <option value="topical">On the scalp</option>
               </select>
             </label>
             <label class="field">Expose to an illness
@@ -133,13 +141,15 @@
             <button type="button" data-hours="24">1 day</button>
             <button type="button" data-hours="72">3 days</button>
             <button type="button" data-hours="168">1 week</button>
+            <button type="button" data-hours="720">1 month</button>
+            <button type="button" data-hours="4380">6 months</button>
           </div>
           <button class="wide stop" type="button" id="stop-button" hidden>Stop</button>
           <details class="more">
             <summary>More options</summary>
             <form id="custom-time" class="field-row inline" autocomplete="off">
               <label class="field">Hours
-                <input id="custom-hours" type="number" inputmode="decimal" min="0.01" max="2160" step="any" required>
+                <input id="custom-hours" type="number" inputmode="decimal" min="0.01" max="8760" step="any" required>
               </label>
               <button type="submit">Move</button>
             </form>

@@ -25,18 +25,32 @@ from typing import Any
 
 import numpy as np
 
+from humanmock.chemistry import LIBRARY
 from humanmock.engine import DrugBook, Particles, Simulator, expand_events, patient_summary
 from humanmock.knowledge import KNOWLEDGE
 from humanmock.model import COV_INDEX
 from humanmock.population import PatientError
 
-MAX_STEP_HOURS = 24.0 * 90
-MAX_EVENTS_PER_STEP = 500
+MAX_STEP_HOURS = 24.0 * 366
+MAX_EVENTS_PER_STEP = 2000
 OVERDOSE_WARNING = (
     "This simulator cannot show severe poisoning or death, so recovering here says nothing about real safety. "
     "If someone has really taken too much, contact emergency services or a poison centre now."
 )
+MAX_EVENTS_PER_ARM = 4000
+MAX_EXPERIMENT_PERSON_HOURS = 4_000_000.0
+MAX_EXPERIMENT_SAMPLES = 200
+CONTROL_ARM = "control"
+EXPERIMENT_NOTE = (
+    "A score says how a treatment behaves in this model, and nothing about a real body. A search finds whatever "
+    "the model rewards, including its mistakes, so treat a high score as a hypothesis to test and never as a result."
+)
 _DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(m|min|h|hr|hours?|d|days?)?\s*$", re.IGNORECASE)
+
+
+def _book(spec: dict[str, Any]) -> DrugBook:
+    """The compounds this session can give: the body's drugs, plus its own and any from the library."""
+    return DrugBook.build(spec.get("custom_drugs"), spec.get("library"))
 
 
 class SessionNotFound(KeyError):
@@ -254,6 +268,8 @@ class SessionManager:
             column = p.cov[:, COV_INDEX[name]]
             if float(np.percentile(column, 5)) < low or float(np.percentile(column, 95)) > high:
                 reasons.append(f"{name} goes outside the trained range {low:.1f} to {high:.1f}.")
+        if spec.get("physiology"):
+            reasons.append("The caller changed physiology constants, which no training data covers.")
         for cond in spec.get("conditions", []):
             if cond["name"] not in support.get("conditions", []):
                 reasons.append(f"Condition {cond['name']} has no training data.")
@@ -288,6 +304,15 @@ class SessionManager:
                 warnings.append(f"The patient lists an allergy to {drug}. This version does not simulate allergic reactions.")
             if drug in custom:
                 warnings.append(f"{drug} is hypothetical. Its effects come only from the parameters supplied.")
+            if drug in LIBRARY:
+                entry = LIBRARY[drug]
+                warnings.append(
+                    f"{drug} is a real compound, {entry['status'].replace('_', ' ')}, described from published "
+                    "values that have not been re-verified. Nothing here says it helps hair."
+                )
+            judged = book.feasibility.get(drug)
+            if judged and not judged["makeable"]:
+                warnings.append(f"{drug} is not something chemistry could make. {judged['verdict']}")
             if event.get("route") == "iv" and drug in KNOWLEDGE.drug_names:
                 if float(KNOWLEDGE.drug_meta(drug)["bioavailability"]) == 1.0:
                     warnings.append(f"{drug} parameters are apparent oral values, so IV results are unreliable.")
@@ -318,9 +343,14 @@ class SessionManager:
 
     def create(self, spec: dict[str, Any], people: int, seed: int | None, include_internal: bool = False) -> dict[str, Any]:
         seed = int(secrets.randbits(31)) if seed is None else int(seed)
-        book = DrugBook.build(spec.get("custom_drugs"))
+        book = _book(spec)
         p, imputed = self.sim.create_particles(
-            {k: v for k, v in spec["patient"].items() if k != "allergies"}, spec.get("conditions", []), book, people, seed
+            {k: v for k, v in spec["patient"].items() if k != "allergies"},
+            spec.get("conditions", []),
+            book,
+            people,
+            seed,
+            spec.get("physiology"),
         )
         session_id = "s_" + secrets.token_hex(8)
         full_spec = {**spec, "seed": seed, "people": people, "imputed": imputed, "baseline": patient_summary(p)}
@@ -345,7 +375,7 @@ class SessionManager:
             expanded = expand_events(events, duration_h)
             if len(expanded) > MAX_EVENTS_PER_STEP:
                 raise PatientError(f"One step can hold at most {MAX_EVENTS_PER_STEP} events.")
-            book = DrugBook.build(spec.get("custom_drugs"))
+            book = _book(spec)
             current = meta["current_step"]
             start, _, _, p = self.store.snapshot(session_id, current)
 
@@ -365,7 +395,7 @@ class SessionManager:
         meta = self.store.meta(session_id)
         self._check_model(meta, session_id)
         spec = meta["spec"]
-        book = DrugBook.build(spec.get("custom_drugs"))
+        book = _book(spec)
         time_hours, _, _, p = self.store.snapshot(session_id, meta["current_step"])
         log = self._dose_log(spec, session_id, meta["current_step"])
         result = self._result(session_id, meta["current_step"], time_hours, p, spec, book, log, include_internal, [])
@@ -374,6 +404,8 @@ class SessionManager:
                 "patient": spec["patient"],
                 "conditions": spec.get("conditions", []),
                 "custom_drugs": spec.get("custom_drugs", []),
+                "library": spec.get("library", []),
+                "physiology": spec.get("physiology", {}),
                 "seed": spec["seed"],
                 "imputed_parameters": spec["imputed"],
                 "forked_from": spec.get("forked_from"),
@@ -388,9 +420,10 @@ class SessionManager:
         with self._lock(session_id):
             meta = self.store.meta(session_id)
             if new_people:
-                spec = {k: meta["spec"][k] for k in ("patient", "conditions", "custom_drugs") if k in meta["spec"]}
+                kept = ("patient", "conditions", "custom_drugs", "physiology", "library")
+                spec = {k: meta["spec"][k] for k in kept if k in meta["spec"]}
                 seed = int(secrets.randbits(31)) if seed is None else int(seed)
-                book = DrugBook.build(spec.get("custom_drugs"))
+                book = _book(spec)
                 people = int(meta["spec"]["people"])
                 p, imputed = self.sim.create_particles(
                     {k: v for k, v in spec["patient"].items() if k != "allergies"},
@@ -398,6 +431,7 @@ class SessionManager:
                     book,
                     people,
                     seed,
+                    spec.get("physiology"),
                 )
                 full_spec = {**spec, "seed": seed, "people": people, "imputed": imputed, "baseline": patient_summary(p)}
                 result = self._result(session_id, 0, 0.0, p, full_spec, book, [], False, [])
@@ -409,6 +443,75 @@ class SessionManager:
                 raise StepNotFound(to_step)
             self.store.rewind(session_id, to_step)
         return self.current(session_id)
+
+    def experiment(
+        self,
+        spec: dict[str, Any],
+        arms: list[dict[str, Any]],
+        duration: Any,
+        people: int,
+        seed: int | None,
+        sample_every: Any = None,
+        weights: dict[str, float] | None = None,
+        average: bool = False,
+        control: bool = True,
+        stay_close: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """Runs many treatments on copies of the same people. Nothing is stored."""
+        duration_h = parse_duration(duration)
+        seed = int(secrets.randbits(31)) if seed is None else int(seed)
+        if control:
+            arms = [{"name": CONTROL_ARM, "compounds": [], "library": [], "events": []}] + arms
+        names = [arm["name"] for arm in arms]
+        if len(set(names)) != len(names):
+            raise PatientError(f"Every arm needs its own name, and {CONTROL_ARM} is taken when control is on.")
+        work = len(arms) * people * duration_h
+        if work > MAX_EXPERIMENT_PERSON_HOURS:
+            raise PatientError(
+                f"This experiment covers {work:,.0f} person-hours, and the limit is {MAX_EXPERIMENT_PERSON_HOURS:,.0f}. "
+                "Use fewer arms, fewer people, or a shorter duration."
+            )
+        sample_at: tuple[float, ...] = ()
+        if sample_every is not None:
+            every = parse_duration(sample_every)
+            if duration_h / every > MAX_EXPERIMENT_SAMPLES:
+                raise PatientError(f"sample_every gives more than {MAX_EXPERIMENT_SAMPLES} sampling times. Make it longer.")
+            sample_at = tuple(every * k for k in range(1, int(duration_h / every) + 1))
+        for arm in arms:
+            if len(expand_events(arm["events"], duration_h)) > MAX_EVENTS_PER_ARM:
+                raise PatientError(f"One arm can hold at most {MAX_EVENTS_PER_ARM} events.")
+
+        outcome = self.sim.experiment(
+            {k: v for k, v in spec["patient"].items() if k != "allergies"},
+            spec.get("conditions", []),
+            arms,
+            duration_h,
+            people,
+            seed,
+            spec.get("physiology"),
+            sample_at,
+            weights,
+            average,
+            stay_close,
+            0 if control else None,
+        )
+        scored = bool(weights or stay_close)
+        scores = {arm["name"]: arm.get("score") for arm in outcome["arms"]}
+        baseline = scores.get(CONTROL_ARM) if control else None
+        for arm in outcome["arms"]:
+            if scored and baseline is not None:
+                arm["score_vs_control"] = None if arm["score"] is None else float(f"{arm['score'] - baseline:.5g}")
+        ranked = sorted((a for a in outcome["arms"] if a.get("score") is not None), key=lambda a: -a["score"])
+        return {
+            "duration_hours": duration_h,
+            "virtual_people_per_arm": people,
+            "seed": seed,
+            **outcome,
+            "best_arm": ranked[0]["name"] if scored and ranked else None,
+            "notes": [EXPERIMENT_NOTE],
+            "support": {"within_training_support": False, "reasons": ["Experiments are not checked against training data."]},
+            "model": self._model_block(),
+        }
 
     def fork(self, session_id: str, from_step: int | None = None) -> dict[str, Any]:
         with self._lock(session_id):

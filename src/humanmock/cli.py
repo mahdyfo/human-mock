@@ -117,12 +117,19 @@ def cmd_evaluate(args) -> None:
 
 
 def cmd_evidence(args) -> None:
+    from humanmock.chemistry import library_gaps
     from humanmock.knowledge import RAW, evidence_gaps
 
     gaps, total = evidence_gaps(RAW)
     print(f"{len(gaps)} of {total} constants in physiology.yaml have no cited source yet.")
     print("Replacing one with a cited value is a useful first contribution. See CONTRIBUTING.md.\n")
     for path, note in gaps:
+        print(f"  {path}: {note}")
+
+    compounds, compound_total = library_gaps()
+    print(f"\n{len(compounds)} of {compound_total} values in library.yaml have no cited source yet.")
+    print("These describe real compounds, so each one can be checked against a paper.\n")
+    for path, note in compounds:
         print(f"  {path}: {note}")
 
 

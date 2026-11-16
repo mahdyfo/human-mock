@@ -1,0 +1,313 @@
+# A shelf of real molecules to try.
+#
+# These are not part of the body. physiology.yaml holds the biology; this file holds
+# compounds that already exist, described in the same terms. A search can then ask
+# "does something that already exists work?" before inventing anything. Adding a
+# compound here changes nothing about the body and needs no retraining.
+#
+# status says how far a compound has got:
+#   approved         in use in people, for this or for something else
+#   investigational  given to people in trials, not approved for this
+#   tool_compound    used in research only, with no approval and no safety record
+#
+# An approved status is about the compound, never about using it for hair. Several of
+# these are approved for something else entirely, and two are known to harm the liver.
+#
+# EVERY NUMBER HERE NEEDS CHECKING. The molecular weights come from the formulas and
+# are safe. The potencies and the handling values were written from memory of the
+# literature and are marked "not re-verified", which makes checking them against a
+# paper the single most useful contribution to this file. `humanmock evidence` lists
+# them all.
+#
+# Worth adding, once someone can supply a checked molecular weight and potency:
+# setipiprant and fevipiprant (CRTH2 blockers, setipiprant reached a hair loss trial),
+# pyrilutamide and GT20029 (topical androgen receptor agents in trials), RU58841
+# (a topical androgen receptor blocker that never completed trials and has no human
+# safety record), topical finasteride, and oral minoxidil at low doses.
+
+compounds:
+  spironolactone:
+    label: "Spironolactone"
+    status: approved
+    about: "A diuretic. Used off-label for pattern hair loss in women, because it blocks the androgen receptor weakly alongside its main target."
+    mw_g_per_mol: 416.6
+    logp: 2.8
+    ka: 1.5
+    bioavailability: 0.7
+    v_l_per_kg: 0.2
+    cl_ref_l_h: 100.0
+    frac_renal: 0.05
+    frac_unbound: 0.1
+    routes: [oral]
+    typical_dose_mg: 100.0
+    typical_every_hours: 24.0
+    actions:
+      androgen_receptor: {effect: -0.8, ec50_nm: 1000.0}
+      mineralocorticoid_receptor: {effect: -1.0, ec50_nm: 50.0}
+    sources:
+      chemistry: "molecular weight 416.6 from its formula. logP about 2.8, not re-verified"
+      pk: "well absorbed with a large first pass, so clearance is high and the parent half-life is short. Values not re-verified"
+      actions: "potent on the mineralocorticoid receptor and far weaker on the androgen receptor. Both potencies are assumptions of the right order"
+      limitation: "its long-lived active metabolites are not simulated, so this underestimates how long it acts"
+
+  bicalutamide:
+    label: "Bicalutamide"
+    status: approved
+    about: "An androgen receptor blocker approved for prostate cancer, and used off-label for pattern hair loss in women. It stays in the body for about a week."
+    mw_g_per_mol: 430.4
+    logp: 2.9
+    ka: 1.0
+    bioavailability: 0.9
+    v_l_per_kg: 0.5
+    cl_ref_l_h: 0.3
+    frac_renal: 0.0
+    frac_unbound: 0.04
+    routes: [oral]
+    typical_dose_mg: 50.0
+    typical_every_hours: 24.0
+    actions:
+      androgen_receptor: {effect: -1.0, ec50_nm: 150.0}
+    sources:
+      chemistry: "molecular weight 430.4 from its formula. logP about 2.9, not re-verified"
+      pk: "half-life about 6 days and heavy protein binding, label values not re-verified. Clearance is derived from the half-life and volume"
+      actions: "a competitive blocker with potency in the hundreds of nM, not re-verified"
+
+  flutamide:
+    label: "Flutamide"
+    status: approved
+    about: "An older androgen receptor blocker. It is known to cause serious liver injury, which is why it has largely been replaced."
+    mw_g_per_mol: 276.2
+    logp: 3.4
+    ka: 2.0
+    bioavailability: 0.9
+    v_l_per_kg: 0.3
+    cl_ref_l_h: 4.0
+    frac_renal: 0.0
+    frac_unbound: 0.05
+    routes: [oral]
+    typical_dose_mg: 250.0
+    typical_every_hours: 8.0
+    actions:
+      androgen_receptor: {effect: -1.0, ec50_nm: 300.0}
+    tox_rate: 0.05
+    tox_ec50: 2.0
+    sources:
+      chemistry: "molecular weight 276.2 from its formula. logP about 3.4, not re-verified"
+      pk: "it acts through its hydroxy metabolite, which is not simulated separately. Values not re-verified"
+      actions: "potency of the active metabolite in the hundreds of nM, not re-verified"
+      tox: "set so that organ stress appears at ordinary doses, because liver injury is this compound's defining problem. The simulator has no real liver injury, so this only flags it"
+
+  cyproterone_acetate:
+    label: "Cyproterone acetate"
+    status: approved
+    about: "An androgen receptor blocker that is also a progestin. Approved in many countries, though not in the United States."
+    mw_g_per_mol: 416.9
+    logp: 3.6
+    ka: 1.0
+    bioavailability: 0.9
+    v_l_per_kg: 1.1
+    cl_ref_l_h: 3.0
+    frac_renal: 0.0
+    frac_unbound: 0.04
+    routes: [oral]
+    typical_dose_mg: 50.0
+    typical_every_hours: 24.0
+    actions:
+      androgen_receptor: {effect: -0.9, ec50_nm: 100.0}
+    sources:
+      chemistry: "molecular weight 416.9 from its formula. logP about 3.6, not re-verified"
+      pk: "half-life of a day or more, values not re-verified"
+      actions: "a potent blocker, potency around 100 nM, not re-verified"
+      limitation: "its hormonal effects beyond the androgen receptor are not simulated"
+
+  clascoterone:
+    label: "Clascoterone"
+    status: approved
+    about: "An androgen receptor blocker approved as a skin cream for acne. It is designed to be broken apart in the blood, so what reaches the rest of the body is tiny. That design is the reason to try it on the scalp."
+    mw_g_per_mol: 402.5
+    logp: 3.0
+    ka: 1.0
+    bioavailability: 0.1
+    v_l_per_kg: 1.0
+    cl_ref_l_h: 150.0
+    frac_renal: 0.0
+    frac_unbound: 0.1
+    scalp_absorbed: 0.05
+    scalp_ka: 0.2
+    routes: [topical]
+    typical_dose_mg: 50.0
+    typical_every_hours: 12.0
+    actions:
+      androgen_receptor: {effect: -1.0, ec50_nm: 50.0}
+    sources:
+      chemistry: "molecular weight 402.5 from its formula. logP about 3, which is in the range that crosses skin. Not re-verified"
+      pk: "it is rapidly hydrolysed once it reaches the blood, so clearance is set very high. The number is an assumption chosen to give the low systemic exposure its label describes"
+      actions: "potency around 50 nM, not re-verified"
+
+  diazoxide:
+    label: "Diazoxide"
+    status: approved
+    about: "A potassium channel opener given by mouth for low blood sugar. Unwanted hair growth is one of its known effects, which is the same mechanism minoxidil uses."
+    mw_g_per_mol: 230.7
+    logp: 1.2
+    ka: 1.5
+    bioavailability: 0.9
+    v_l_per_kg: 0.2
+    cl_ref_l_h: 0.6
+    frac_renal: 0.5
+    frac_unbound: 0.1
+    routes: [oral]
+    typical_dose_mg: 150.0
+    typical_every_hours: 24.0
+    actions:
+      katp_channel: {effect: 3.0, ec50_nm: 20000.0}
+    sources:
+      chemistry: "molecular weight 230.7 from its formula. logP about 1.2, not re-verified"
+      pk: "long half-life of a day or more and heavy protein binding, label values not re-verified"
+      actions: "it needs levels in the tens of micromolar, which is why it causes so much else at a working dose. Potency not re-verified"
+
+  pinacidil:
+    label: "Pinacidil"
+    status: tool_compound
+    about: "A potassium channel opener developed for blood pressure and withdrawn. Used in research."
+    mw_g_per_mol: 245.3
+    logp: 2.0
+    ka: 2.0
+    bioavailability: 0.6
+    v_l_per_kg: 0.4
+    cl_ref_l_h: 15.0
+    frac_renal: 0.2
+    frac_unbound: 0.4
+    routes: [oral, topical]
+    typical_dose_mg: 12.5
+    typical_every_hours: 12.0
+    actions:
+      katp_channel: {effect: 3.0, ec50_nm: 2000.0}
+    sources:
+      chemistry: "molecular weight 245.3 from its formula. logP about 2, not re-verified"
+      pk: assumption
+      actions: "more potent than diazoxide at the channel, potency not re-verified"
+
+  cromakalim:
+    label: "Cromakalim"
+    status: tool_compound
+    about: "A research potassium channel opener, more potent than the others here. It was never approved and has no safety record in people."
+    mw_g_per_mol: 286.3
+    logp: 1.6
+    ka: 1.5
+    bioavailability: 0.5
+    v_l_per_kg: 0.5
+    cl_ref_l_h: 20.0
+    frac_renal: 0.1
+    frac_unbound: 0.3
+    routes: [oral, topical]
+    typical_dose_mg: 1.0
+    typical_every_hours: 12.0
+    actions:
+      katp_channel: {effect: 3.0, ec50_nm: 300.0}
+    sources:
+      chemistry: "molecular weight 286.3 from its formula. logP about 1.6, not re-verified"
+      pk: assumption
+      actions: "potency in the hundreds of nM, not re-verified"
+
+  latanoprost:
+    label: "Latanoprost"
+    status: approved
+    about: "A prostaglandin F agonist approved as eye drops for glaucoma. It makes eyelashes grow, which is why the scalp was tried."
+    mw_g_per_mol: 432.6
+    logp: 3.6
+    ka: 1.0
+    bioavailability: 0.1
+    v_l_per_kg: 0.2
+    cl_ref_l_h: 100.0
+    frac_renal: 0.0
+    frac_unbound: 0.1
+    scalp_absorbed: 0.05
+    scalp_ka: 0.2
+    routes: [topical]
+    typical_dose_mg: 0.1
+    typical_every_hours: 24.0
+    actions:
+      prostaglandin_f_receptor: {effect: 1.5, ec50_nm: 50.0}
+    sources:
+      chemistry: "molecular weight 432.6 from its formula. logP about 3.6, not re-verified"
+      pk: "an ester that is broken to its acid, cleared quickly. Values are assumptions"
+      actions: "a potent agonist, potency around 50 nM, not re-verified"
+      dose: "the eye drop dose is a few micrograms. The scalp dose here is an assumption"
+
+  bimatoprost:
+    label: "Bimatoprost"
+    status: approved
+    about: "A prostaglandin F agonist approved both for glaucoma and, as a skin solution, for growing eyelashes. Scalp trials have been small and mixed."
+    mw_g_per_mol: 415.6
+    logp: 3.2
+    ka: 1.0
+    bioavailability: 0.1
+    v_l_per_kg: 0.7
+    cl_ref_l_h: 80.0
+    frac_renal: 0.0
+    frac_unbound: 0.1
+    scalp_absorbed: 0.05
+    scalp_ka: 0.2
+    routes: [topical]
+    typical_dose_mg: 0.3
+    typical_every_hours: 24.0
+    actions:
+      prostaglandin_f_receptor: {effect: 1.5, ec50_nm: 100.0}
+    sources:
+      chemistry: "molecular weight 415.6 from its formula. logP about 3.2, not re-verified"
+      pk: "cleared quickly once absorbed, values are assumptions"
+      actions: "a potent agonist, potency around 100 nM, not re-verified"
+
+  alfatradiol:
+    label: "Alfatradiol (17-alpha-estradiol)"
+    status: approved
+    about: "A scalp solution sold for hair loss in parts of Europe. It inhibits the enzymes that make DHT weakly, and unlike beta-estradiol it has little hormonal effect."
+    mw_g_per_mol: 272.4
+    logp: 4.0
+    ka: 1.0
+    bioavailability: 0.3
+    v_l_per_kg: 1.0
+    cl_ref_l_h: 60.0
+    frac_renal: 0.0
+    frac_unbound: 0.05
+    scalp_absorbed: 0.05
+    scalp_ka: 0.2
+    routes: [topical]
+    typical_dose_mg: 2.5
+    typical_every_hours: 24.0
+    actions:
+      five_alpha_reductase_2: {effect: -0.7, ec50_nm: 500.0}
+      five_alpha_reductase_1: {effect: -0.7, ec50_nm: 500.0}
+    sources:
+      chemistry: "molecular weight 272.4 from its formula, the same as beta-estradiol. logP about 4, not re-verified"
+      pk: assumption
+      actions: "a weak reversible inhibitor of both enzymes, unlike the irreversible drugs. Potency not re-verified"
+
+  ketoconazole:
+    label: "Ketoconazole"
+    status: approved
+    about: "An antifungal. Its shampoo is often claimed to help hair loss through weak action on androgens. By mouth it harms the liver and blocks steroid production, so only the scalp use belongs here."
+    mw_g_per_mol: 531.4
+    logp: 4.3
+    ka: 1.0
+    bioavailability: 0.5
+    v_l_per_kg: 0.4
+    cl_ref_l_h: 30.0
+    frac_renal: 0.0
+    frac_unbound: 0.01
+    scalp_absorbed: 0.02
+    scalp_ka: 0.2
+    routes: [topical]
+    typical_dose_mg: 100.0
+    typical_every_hours: 48.0
+    actions:
+      androgen_receptor: {effect: -0.5, ec50_nm: 3000.0}
+      five_alpha_reductase_2: {effect: -0.4, ec50_nm: 5000.0}
+    tox_rate: 0.04
+    tox_ec50: 3.0
+    sources:
+      chemistry: "molecular weight 531.4 from its formula. logP about 4.3, not re-verified"
+      pk: "heavily protein bound and cleared by the liver, values not re-verified"
+      actions: "weak at both, and the claim that this is how the shampoo works is itself disputed. Potencies are assumptions"
+      tox: "set so organ stress appears at high levels, because liver injury is why the tablets were restricted"

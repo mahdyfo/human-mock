@@ -1,0 +1,58 @@
+# What a small molecule can actually be.
+#
+# A search will happily describe a compound that no chemist could make: potency beyond
+# anything ever achieved, or a molecule that crosses skin and is also far too large to.
+# These limits say where real small molecules live, so a result can be called makeable
+# or not.
+#
+# Breaking a limit never stops a simulation. It is reported alongside the result, so a
+# high score from an impossible molecule cannot be mistaken for a finding.
+#
+# This describes ordinary small molecules taken by mouth or put on skin. Antibodies,
+# peptides and gene therapies live outside all of it and would need their own rules.
+
+properties:
+  mw_g_per_mol:
+    low: 150.0
+    high: 600.0
+    note: "Molecular weight. Smaller than about 150 leaves too little room to be selective, and oral drugs are mostly under 500."
+    source: "Lipinski's rule of five puts the oral limit at 500. Approved oral drugs above 600 are rare. Not re-verified"
+  logp:
+    low: -3.0
+    high: 5.5
+    note: "How fat-loving the molecule is. Too high and it will not dissolve. Very low is possible but such a molecule is absorbed poorly unless the body carries it in, as happens with amoxicillin."
+    source: "Lipinski's rule of five puts the upper limit at 5. The lower end is set to admit the polar antibiotics, which are real drugs that break that rule. Not re-verified"
+  ec50_nm:
+    low: 0.01
+    high: 100000.0
+    note: "Potency against a target, in nanomolar. The best optimised small molecules reach the low picomolar, and nothing reaches far below that."
+    source: "assumption, set two orders of magnitude below the sub-nanomolar potencies that good drugs reach"
+  k_inact:
+    low: 0.0
+    high: 5000.0
+    note: "How fast a compound destroys a target it binds irreversibly, per hour for each mg per litre of free drug."
+    source: "assumption, set a few times above the rate fitted for finasteride, which is a potent irreversible inhibitor"
+  cl_ref_l_h:
+    low: 0.1
+    high: 300.0
+    note: "Clearance at 70 kg. Below this a compound would last months, and above it the liver and kidneys cannot work faster than blood reaches them."
+    source: "liver blood flow is about 90 L/h, so clearance much above that is only reachable by breakdown in the blood itself. Not re-verified"
+  v_l_per_kg:
+    low: 0.05
+    high: 25.0
+    note: "How widely it spreads through the body."
+    source: "0.05 is about blood volume alone, and the most tissue-seeking drugs reach the high tens. Not re-verified"
+
+skin:
+  logp_low: 1.0
+  logp_high: 4.0
+  mw_high: 500.0
+  absorbed_without_help: 0.1
+  note: "To cross skin by itself a molecule has to be both small and middling in how fat-loving it is. Outside that window, more than about a tenth of a dose getting in needs a delivery system rather than the molecule alone."
+  source: "the usual rule of thumb for skin permeation is under 500 g/mol and a logP of 1 to 4. Not re-verified"
+
+selectivity:
+  potent_nm: 100.0
+  most_targets: 3
+  note: "A molecule can hit several related targets, and the drugs here do. Hitting many unrelated ones potently at once is not something anyone can design to order, so a search that asks for it is describing a wish rather than a compound."
+  source: "assumption"

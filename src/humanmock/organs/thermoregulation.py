@@ -19,7 +19,10 @@ def observables(s, c, e):
     cyt = jnp.maximum(s["cytokine"], 0.0)
     return {
         "temperature_c": s["temperature"],
-        "heart_rate_bpm": p["heart_rate_bpm"] + k["hr_per_c"] * excess + k["hr_per_cytokine"] * cyt,
+        "heart_rate_bpm": p["heart_rate_bpm"]
+        + k["hr_per_c"] * excess
+        + k["hr_per_cytokine"] * cyt
+        + k["hr_per_vasodilation"] * jnp.maximum(s["vasodilation"], 0.0),
         "respiratory_rate_bpm": p["respiratory_rate_bpm"] + k["rr_per_c"] * excess + k["rr_per_cytokine"] * cyt,
     }
 
