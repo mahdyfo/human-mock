@@ -2,226 +2,125 @@
 
 [![tests](https://github.com/mahdyfo/human-mock/actions/workflows/tests.yml/badge.svg)](https://github.com/mahdyfo/human-mock/actions/workflows/tests.yml)
 
-An open, trainable simulator of human body behaviour, served through an API with
-session memory.
+**A virtual human body you can run experiments on.**
 
-You describe a person, give their body doses or exposures, and step time forward.
-The body responds the way the current model says it should, and it remembers
-everything between calls until you reset it.
+Describe a person, give them an illness or a medicine, and move time forward. The body
+responds hour by hour: drug levels rise and fall, bacteria die off, a fever breaks, hair
+thins or grows back. It runs on a crowd of similar virtual people at once, so you see a
+range of outcomes rather than a single guess.
 
-> **This is a research simulator, not a medical tool.** Do not use it to diagnose or
-> treat anyone. Most of its constants are still assumptions, and it covers only one
-> kind of illness so far. Each response says whether the request is within what the
-> model was trained on.
+> **For research, not medicine.** Do not use it to diagnose or treat anyone. It covers a
+> small part of the body, most of its numbers are still assumptions, and a good result
+> in it is an idea to test in a laboratory, never proof.
 
-## What exists today
+## Try it
 
-- **Seven organ modules:** drug handling, pathogens, immunity, inflammation, throat
-  tissue, temperature and vital signs, and whole-body effects.
-- **Two illnesses:** strep throat and a generic viral sore throat.
-- **Four drugs:** amoxicillin, penicillin V, ibuprofen, and paracetamol, plus any
-  hypothetical drug you describe by mechanism.
-- **Neural cells on every organ,** with memory neurons, a patient encoder, and an
-  observation network. They start silent and learn from data.
-- **Defaults fitted to real people.** Missing parameters are sampled from similar
-  people in the NHANES health survey.
-- **Session memory.** Continue, reset, rewind, fork, and review. Sessions survive a
-  server restart.
-- **A web page.** A body diagram and charts that update as time moves forward.
+You need [Python 3.11 or newer](https://www.python.org/downloads/). Download this
+project ([zip](https://github.com/mahdyfo/human-mock/archive/refs/heads/main.zip)) or
+clone it, then:
 
-## How far it has got
+- **Windows:** double-click `start.bat`
+- **macOS or Linux:** run `./start.sh`
 
-- **The neural parts can learn.** Practice data comes from a body with hidden laws, such
-  as older people clearing paracetamol more slowly. No equation says this, and the
-  networks find it on people they never trained on. A test requires this on every
-  training change.
-- **It does not yet simulate a real body well.** It has 15 real training subjects and
-  one family of illness. Its predictions moved toward published trial results, but
-  got worse on one study it never saw. [docs/TRAINING.md](docs/TRAINING.md#what-to-expect)
-  has the numbers.
-- **Nobody can die in it.** It has no severe poisoning or death, so even a dangerous
-  overdose ends in recovery. Never read a result as proof that something is safe.
+The first start sets itself up, which takes a few minutes. Then a page opens in your
+browser. Everything stays on your computer.
 
-Getting further needs more data and more organs, which is why contributions matter.
+On the page:
 
-## Help build it
+1. Press **Try an example** to get a patient who is ill.
+2. Give them a medicine.
+3. Move time forward and watch the charts and the body diagram change.
 
-This is a starting point, and it improves when people add to it. Most contributions
-need no machine learning knowledge. One cited number from a paper is a real help.
+Click any point on a chart to go back to that moment, or to try something else from
+there and compare the two paths.
 
-- **Find a task:** `humanmock evidence` lists every constant that still needs a source.
-- **Add data:** add three CSV files to a folder, then run `humanmock data check` on it.
-- **Add a drug or illness:** edit one YAML file.
-- **Add an organ:** write one Python file and add it to a list. It gets its own neural
-  cell, memory neurons, API output, and automatic checks.
+## What you can do with it
 
-[CONTRIBUTING.md](CONTRIBUTING.md) shows each of these step by step.
+- **Watch a treatment play out.** Strep throat on amoxicillin, a fever on paracetamol,
+  or years of hair loss on finasteride.
+- **Compare treatments fairly.** Run many side by side on copies of the same virtual
+  people, so they differ only by their treatment.
+- **Invent a drug.** Describe what it does to the body's molecular targets, see what
+  follows, side effects included, and ask whether a real molecule could be like that.
+- **Change the body.** Set any physiological constant and ask what would happen.
+- **Drive it from code.** Everything on the page is also an HTTP API that remembers
+  each session, so a script or an AI agent can run the experiments.
 
-## Run it
+## Use it from code
 
-You need [Python 3.11 or newer](https://www.python.org/downloads/). Download this project,
-then:
-
-- **On Windows,** double-click `start.bat`.
-- **On macOS or Linux,** run `./start.sh`.
-
-The first time, it sets itself up, which takes a few minutes. After that it starts
-straight away and opens the page in your browser. Everything stays on your computer.
-Close the window, or press Ctrl+C in it, to stop.
-
-Press "Try an example", give a medicine, and move time forward. "More options" in each section holds everything else, such as other
-measurements, seeds, and inventing a drug. Click anywhere on the chart to look at that
-moment, go back to it, or try something else from it and compare the two paths.
-
-Every illness, drug, measurement, and patient parameter on the page comes from the
-body's own declarations, so anything added to the body appears there by itself.
-
-To use a command line instead, or to work on the code:
+Set it up from the command line:
 
 ```powershell
 git clone https://github.com/mahdyfo/human-mock
 cd human-mock
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1       # macOS or Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -m "not slow"
-humanmock start
+humanmock serve                  # the API on http://127.0.0.1:8000
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate`.
+Then, from Python:
 
-`humanmock start` uses your newest trained model, finds a free port, and opens your
-browser. Until you train a model, it uses the untrained body, and the page says so.
+```python
+import httpx
 
-## Use the API
+api = httpx.Client(base_url="http://127.0.0.1:8000", timeout=600)
 
-Interactive documentation is at `/docs` on the same address. Use `humanmock serve` to run
-only the server, on a port you choose.
+# A 30-year-old with strep throat, as a crowd of 64 similar virtual people.
+session = api.post("/v1/sessions", json={
+    "patient": {"age_years": 30, "sex": "male"},
+    "conditions": [{"name": "strep_a"}],
+    "people": 64,
+}).json()
 
-Create a session. Every patient field is optional.
+# Amoxicillin three times a day for ten days.
+result = api.post(f"/v1/sessions/{session['session_id']}/step", json={
+    "duration": "10d",
+    "events": [{"drug": "amoxicillin", "dose_mg": 500, "repeat": 30, "every_hours": 8}],
+}).json()
 
-```bash
-curl -X POST http://127.0.0.1:8000/v1/sessions -H "content-type: application/json" -d '{
-  "patient": {"age_years": 30, "sex": "male", "weight_kg": 75},
-  "conditions": [{"name": "strep_a", "days_since_symptom_onset": 1}],
-  "people": 64,
-  "seed": 42
-}'
+print(result["observations"]["throat_pain_0_10"])  # {'p10': 0.02, 'p50': 0.09, 'p90': 0.43}
+print(result["share_of_people"]["sore_throat"])     # 0.0
 ```
 
-Give a dose and move forward one hour. Use the `session_id` from the response.
+The session remembers the body, so the next step carries on from day ten. Interactive
+documentation is at http://127.0.0.1:8000/docs, and [docs/API.md](docs/API.md) covers
+the rest.
 
-```bash
-curl -X POST http://127.0.0.1:8000/v1/sessions/SESSION_ID/step -H "content-type: application/json" -d '{
-  "duration": "1h",
-  "events": [{"drug": "amoxicillin", "dose_mg": 500}]
-}'
-```
+## How it works
 
-After one hour the drug is in the blood and bacteria are falling, but symptoms have
-hardly moved. Keep calling with `"duration": "8h"` and the same dose to follow a
-course of treatment, or send a whole schedule in one call:
+Each organ is a short Python file of equations that physiologists already trust. Beside
+each organ sits a small neural network that starts silent and learns, from real patient
+data, what the equations miss. Drugs act on molecular targets, and every organ that
+reads a target responds, so a drug's benefit and its side effects come from the same
+mechanism. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
 
-```json
-{"duration": "10d", "events": [{"drug": "amoxicillin", "dose_mg": 500, "repeat": 30, "every_hours": 8}]}
-```
+## How good is it?
 
-Each response reports the spread across the virtual people:
+It is an early starting point. It models ten organ systems, three conditions (strep
+throat, a viral sore throat, and pattern hair loss), seven drugs, and twelve more real
+compounds to try. It has been trained on only 15 real people, the hair loss part has no
+training data at all, and nobody can die in it, so never read a result as proof that
+something is safe. [docs/STATUS.md](docs/STATUS.md) lists everything it holds, how far
+it has got, and where its numbers come from.
 
-```json
-{
-  "session_id": "s_a1d50c3d551c0aef",
-  "step": 10,
-  "time_hours": 72.0,
-  "virtual_people": 64,
-  "failed_virtual_people": 0,
-  "observations": {
-    "temperature_c": {"p10": 36.7, "p50": 36.9, "p90": 37.2},
-    "throat_pain_0_10": {"p10": 1.4, "p50": 2.3, "p90": 3.4}
-  },
-  "drug_levels_mg_l": {"amoxicillin": {"p10": 0.1, "p50": 0.17, "p90": 0.3}},
-  "share_of_people": {"sore_throat": 0.58, "fever": 0.0, "culture_positive": 0.0},
-  "warnings": [],
-  "support": {"within_training_support": false, "reasons": ["The model has not been trained on data yet."]},
-  "model": {"id": "prior-v0", "status": "prior_only", "note": "..."}
-}
-```
+## Where to go next
 
-This example is abbreviated and its numbers are illustrative. Add `"include_internal": true` to a step to
-see hidden states such as bacterial load and immune activation.
-
-## Endpoints
-
-| Method and path | Purpose |
+| I want to | Read |
 |---|---|
-| `POST /v1/sessions` | Create a session |
-| `POST /v1/sessions/{id}/step` | Apply events and move time forward |
-| `GET /v1/sessions/{id}` | Read the current state |
-| `POST /v1/sessions/{id}/reset` | Forget everything after `to_step`, which defaults to the start |
-| `POST /v1/sessions/{id}/fork` | Copy a session to try something else on identical bodies |
-| `GET /v1/sessions/{id}/history` | Read every step so far |
-| `DELETE /v1/sessions/{id}` | Delete a session |
-| `GET /v1/sessions` | List sessions |
-| `GET /v1/catalog` | List drugs, conditions, and measurements |
-| `GET /v1/model` | Describe the loaded model and its training data |
+| Call the API | [docs/API.md](docs/API.md) |
+| Search for a new treatment | [examples/search_for_a_treatment/](examples/search_for_a_treatment/) |
+| Understand how it works | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Train it on data | [docs/TRAINING.md](docs/TRAINING.md) |
+| See what it holds and how good it is | [docs/STATUS.md](docs/STATUS.md) |
+| Help build it | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-### Reset options
+## Help build it
 
-```json
-{"to_step": 0}
-{"to_step": 3}
-{"new_people": true, "seed": 7}
-```
-
-The first returns to the start with the same virtual people. The second rewinds to
-step 3. The third draws new virtual people from the same description.
-
-### A hypothetical drug
-
-Describe a drug by mechanism when you create the session.
-
-```json
-{
-  "conditions": [{"name": "strep_a"}],
-  "custom_drugs": [{
-    "name": "candidate_x",
-    "ka": 1.0, "v_l_per_kg": 0.5, "cl_ref_l_h": 10,
-    "kill_emax": 2.0, "kill_ec50": 0.05, "reservoir_penetration": 0.5
-  }]
-}
-```
-
-Results for a hypothetical drug only restate the parameters you supplied. They are
-hypotheses, never evidence that such a drug would work.
-
-## Train it
-
-The full guide is in [docs/TRAINING.md](docs/TRAINING.md).
-
-```powershell
-humanmock data all
-humanmock train --out checkpoints/run1
-humanmock evaluate checkpoints/run1
-humanmock serve --checkpoint checkpoints/run1
-```
-
-## Learn more
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the body and networks work.
-- [docs/TRAINING.md](docs/TRAINING.md) covers data, training, and honest evaluation.
-- [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add organs, drugs, and evidence.
-
-## Evidence used so far
-
-- [NHANES 2017-2018](https://wwwn.cdc.gov/nchs/nhanes/) for population values.
-- [PK-DB](https://pk-db.com) for paracetamol concentration curves.
-- [DailyMed amoxicillin label](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=e82de7ec-0ca3-4afb-aa09-5ec5e7895b9d) for amoxicillin kinetics.
-- [Cochrane review of antibiotics for sore throat, 2021](https://www.cochrane.org/evidence/CD000023_antibiotics-adults-and-children-sore-throats) for recovery rates.
-- [Review of time to negative throat culture](https://pmc.ncbi.nlm.nih.gov/articles/PMC10103550/) for bacterial clearance.
-- [EUCAST S. pyogenes calibration data](https://www.eucast.org/fileadmin/eucast/pdf/disk_criteria/validation_2026/S._pyogenes_v_10.0_January_2026.pdf) for penicillin susceptibility.
-
-Every constant is listed with its source in
-`src/humanmock/knowledge_data/physiology.yaml`.
+Most contributions need no machine learning. One number from a paper, with its
+citation, is a real help. Run `humanmock evidence` to list every value still waiting
+for a source. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add a drug, an illness,
+data, or a whole organ, step by step.
 
 ## Licence
 
